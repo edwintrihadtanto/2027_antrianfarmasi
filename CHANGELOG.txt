@@ -1,0 +1,413 @@
+CHANGELOG / LOG PERUBAHAN
+========================
+Proyek : 2027 Antrian Farmasi
+Tanggal: 2026-12-14
+
+2026-12-14 15:48:13 +07:00 - Menyiapkan proyek untuk repository GitHub publik
+-----------------------------------------------------------------------------
+Tujuan:
+- Mencegah berkas konfigurasi lokal, log, dan database ikut dipublikasikan.
+
+Perubahan:
+- Memperluas .gitignore agar berkas log dan ekspor/database lokal diabaikan.
+- Memperbarui CHANGELOG.txt untuk mencatat persiapan publikasi ini.
+
+Dampak operasional:
+- Berkas .env tetap dikecualikan; berkas *.log, *.sql, *.sqlite, *.sqlite3,
+  *.db, dan *.dump tidak akan masuk ke repository.
+- Tidak ada perubahan pada database aplikasi maupun data pasien.
+
+Verifikasi:
+- Aturan .env dan /build/ yang sudah ada tetap mengecualikan konfigurasi
+  lokal dan keluaran pengujian.
+- Tidak ditemukan berkas database di luar folder runtime/dependensi.
+
+2026-12-14 - Konfigurasi akses aplikasi tanpa folder public
+-----------------------------------------------------------
+Tujuan:
+- Memungkinkan aplikasi dibuka melalui URL root project.
+- Tidak mewajibkan pengguna menambahkan "/public/" pada alamat browser.
+
+Perubahan:
+1. .env
+   - Mengubah app.baseURL dari:
+     http://localhost/2027_antrianfarmasi/public/
+   - Menjadi:
+     http://localhost/2027_antrianfarmasi/
+
+2. app/Config/App.php
+   - Mengubah baseURL menjadi:
+     http://localhost/2027_antrianfarmasi/
+   - Mengubah indexPage menjadi string kosong agar URL rute tidak menampilkan index.php.
+
+3. index.php (berkas baru di root proyek)
+   - Menambahkan front controller root yang berpindah direktori kerja ke folder public.
+   - Memuat public/index.php agar bootstrap CodeIgniter tetap aman dan konsisten.
+
+4. .htaccess (berkas baru di root proyek)
+   - Menambahkan rewrite Apache untuk meneruskan permintaan aplikasi ke public/index.php.
+   - Mempertahankan akses langsung untuk berkas atau direktori yang benar-benar ada.
+   - Tidak menyingkap folder app, system, atau writable melalui rewrite.
+
+5. CLAUDE.md
+   - Menambahkan dokumentasi arsitektur, alur program, konvensi, perintah verifikasi,
+     database, printer, routing, dan batasan perubahan untuk pengembangan lanjutan.
+
+6. CHANGELOG.txt
+   - Menambahkan catatan perubahan ini agar seluruh penyesuaian konfigurasi
+     dapat ditelusuri oleh pengembang.
+
+Verifikasi yang dilakukan:
+- GET http://localhost/2027_antrianfarmasi/
+  Hasil: HTTP 200
+- GET http://localhost/2027_antrianfarmasi/antrian
+  Hasil: HTTP 200
+- GET http://localhost/2027_antrianfarmasi/public/
+  Hasil: HTTP 200
+- Nilai API yang digenerasi halaman /antrian:
+  http://localhost/2027_antrianfarmasi/antrian
+  Nilai tersebut tidak lagi memuat segmen /public/.
+- php spark routes berhasil dan menampilkan route root, /antrian,
+  /antrian/api/pasien/{norm}, serta /antrian/api/cetak.
+- composer test dijalankan:
+  5 test dijalankan, 4 assertion berhasil, 2 database test mengalami error.
+  Penyebab error: ekstensi PHP "sqlite3" belum aktif untuk ExampleDatabaseTest.
+  Pengujian ini merupakan masalah lingkungan test dan tidak mengubah
+  konfigurasi database PostgreSQL aplikasi.
+- Tidak ada code coverage driver, sehingga PHPUnit menampilkan warning tambahan.
+
+Catatan:
+- Akses lama /public/ mungkin masih bekerja karena public/index.php dan public/.htaccess
+  tetap dipertahankan, tetapi URL utama yang direkomendasikan adalah URL root project.
+- Untuk perubahan host atau lokasi folder produksi, perbarui app.baseURL dan .env.
+- Jangan mengubah public/index.php, app/Config/Paths.php, atau struktur CI4 tanpa kebutuhan
+  yang jelas karena keduanya menentukan jalur bootstrap aplikasi.
+
+2026-12-14 11:05:11 +07:00 - Penetapan aturan pencatatan perubahan
+--------------------------------------------------------------------
+Tujuan:
+- Memastikan setiap perubahan atau penambahan program selalu dapat ditelusuri.
+
+Perubahan:
+- Menambahkan aturan wajib pencatatan perubahan ke CLAUDE.md.
+- Menetapkan format waktu `YYYY-MM-DD HH:mm:ss +07:00`.
+- Menetapkan timezone WIB/Asia-Jakarta untuk semua entri changelog.
+- Menambahkan kewajiban mencatat tujuan, komponen terdampak, ringkasan perubahan,
+  dampak operasional, dan hasil verifikasi.
+
+2026-12-14 11:07:48 +07:00 - Root aplikasi langsung menampilkan halaman antrian
+-----------------------------------------------------------------------------
+Tujuan:
+- Agar URL http://localhost/2027_antrianfarmasi/ langsung membuka halaman kiosk antrian.
+- Menghilangkan kebutuhan membuka URL tambahan /antrian.
+
+Perubahan:
+- Mengubah route GET / pada app/Config/Routes.php dari Home::index menjadi Antrian::index.
+- Mempertahankan route GET /antrian sebagai alias kompatibilitas menuju halaman yang sama.
+- Memperbarui dokumentasi routing pada CLAUDE.md agar root sudah tercatat sebagai
+  halaman utama kiosk.
+
+Dampak operasional:
+- Pengguna dapat membuka aplikasi langsung dari URL root tanpa /antrian.
+- URL lama /antrian tetap dapat digunakan.
+
+Verifikasi:
+- Dijalankan php spark routes untuk memastikan route / menunjuk ke Antrian::index.
+- URL root dan /antrian masing-masing merespons HTTP 200.
+- Kedua halaman menghasilkan API kiosk yang sama:
+  http://localhost/2027_antrianfarmasi/antrian
+
+2026-12-14 11:10:11 +07:00 - Penambahan keypad input nomor manual pada tampilan antrian
+--------------------------------------------------------------------------------
+Tujuan:
+- Memperbaiki tampilan layar kiosk.
+- Menyediakan alternatif input manual jika pemindai barcode tidak dapat membaca kartu.
+
+Perubahan:
+- Menambahkan keypad angka 1 sampai 9 beserta angka 0 pada app/Views/antrian/kiosk.php.
+- Menambahkan tombol Hapus, Hapus semua, dan Cek nomor rekam medis.
+- Mengubah mode input menjadi numeric untuk mendukung perangkat sentuh.
+- Menambahkan fungsi pencarian pasien bersama untuk hasil scan maupun input manual.
+- Mempertahankan tombol dan respons kesalahan agar permintaan ganda tidak dikirim.
+- Memperbarui aturan pemeliharaan tampilan pada CLAUDE.md.
+
+Dampak operasional:
+- Petugas atau pasien dapat memasukkan nomor rekam medis secara manual.
+- Input manual tetap divalidasi dan dicocokkan melalui API pasien server.
+- Alur scan barcode tetap dipertahankan.
+
+Verifikasi:
+- Memuat / dan /antrian melalui HTTP untuk memastikan tampilan kiosk diperbarui.
+- Memeriksa bahwa tombol keypad 1–9 dan 0 ada pada markup halaman.
+
+2026-12-14 11:14:51 +07:00 - Penggunaan font Poppins pada teks antarmuka
+----------------------------------------------------------------------------
+Tujuan:
+- Menggunakan font Poppins untuk seluruh bacaan teks pada tampilan kiosk.
+- Mempertahankan font khusus untuk tampilan nomor antrian agar tidak berubah.
+
+Perubahan:
+- Menghapus pemuatan Google Fonts Atkinson Hyperlegible dari app/Views/antrian/kiosk.php.
+- Menambahkan @font-face Poppins Regular, Medium, SemiBold, dan Bold dari
+  /assets/fonts/Poppins/.
+- Mengubah font utama body dan seluruh elemen turunan menjadi Poppins.
+- Menetapkan font Atkinson Hyperlegible khusus pada .done .number sebagai nomor antrian.
+
+Dampak operasional:
+- Judul, petunjuk, tombol, keypad, nama pasien, status resep, dan pesan menggunakan Poppins.
+- Nomor antrian hasil cetak tetap memakai font Atkinson Hyperlegible.
+- Tidak ada perubahan pada route, database, API, atau alur pencetakan.
+
+Verifikasi:
+- Memeriksa sintaks PHP tampilan kiosk.
+- Memuat URL root dan /antrian untuk memastikan respons HTTP 200.
+
+2026-12-14 11:20:53 +07:00 - Normalisasi format nomor rekam medis pada kiosk
+----------------------------------------------------------------------------
+Tujuan:
+- Memperbaiki fungsi kolom input agar menerima nomor pasien 7 digit.
+- Membentuk format tampilan `X-XX-XX-XX` secara otomatis pada scan dan keypad.
+
+Perubahan:
+- Menambahkan fungsi JavaScript angkaNorm dan formatNorm pada
+  app/Views/antrian/kiosk.php.
+- Memformat input manual, hasil tempel, keypad, dan tombol hapus menjadi pola
+  `X-XX-XX-XX`.
+- Membatasi pencarian pasien agar hanya menerima tepat 7 digit.
+- Memperbarui Antrian::pasien() dan Antrian::cetak() untuk menghilangkan karakter
+  selain angka sebelum pencarian server.
+- Memperbarui PasienModel::cariDenganIter() agar mencocokkan nomor:
+  format dengan tanda hubung, format tanpa tanda hubung, atau hasil penghapusan
+  tanda hubung dan spasi pada data pasien.
+
+Dampak operasional:
+- Scan `6953163` atau `6-95-31-63` langsung dinormalisasi pada tampilan.
+- Penekanan Enter pada barcode tetap langsung mencari pasien.
+- Input manual otomatis membentuk format saat setiap angka ditekan.
+- Nomor manual maupun hasil scan dikirim dalam bentuk 7 digit yang valid.
+
+Verifikasi:
+- Memeriksa sintaks PHP pada view, controller, dan model.
+- Menjalankan php spark routes untuk memastikan route tidak berubah.
+
+2026-12-14 11:26:24 +07:00 - Uji pencarian nomor rekam medis 0-00-00-02
+----------------------------------------------------------------------------
+Tujuan:
+- Menguji apakah nomor rekam medis `0-00-00-02` dapat diterima dan dicari melalui API.
+
+Metode pengujian:
+- Memanggil GET /antrian/api/pasien/0-00-00-02.
+- Membandingkan hasil untuk variasi format angka dengan dan tanpa tanda hubung.
+
+Hasil:
+- Nomor `0-00-00-02` masuk sebagai 7 digit `0000002` oleh normalisasi controller.
+- Format dengan enam digit `000002` ditolak sebagai HTTP 400 karena bukan 7 digit.
+- Format dengan 7 digit belum memperoleh data pasien dan mengembalikan HTTP 503:
+  Database pasien sedang tidak tersedia. Hubungi petugas.
+- Log PostgreSQL menunjukkan query pasien gagal karena tabel `pasien` tidak tersedia
+  pada database `antrianfarmasi`.
+- php spark db:table menampilkan database PostgreSQL `antrianfarmasi` yang hanya
+  memiliki tabel `migrations`; tabel aplikasi atau tabel SIMRS pasien/resep belum tersedia.
+
+Kesimpulan:
+- Validasi dan normalisasi format `0-00-00-02` berfungsi sampai ke server.
+- Pencarian data pasien tidak dapat dinyatakan berhasil karena skema sumber pasien
+  belum tersedia atau belum dimigrasikan.
+- Tidak ada perubahan kode pada tahap pengujian ini.
+
+2026-12-14 11:32:21 +07:00 - Penambahan aturan keamanan database di CLAUDE.md
+----------------------------------------------------------------------------
+Tujuan:
+- Mencegah pengubahan atau penghapusan data database tanpa persetujuan eksplisit user.
+
+Perubahan:
+- Menambahkan bagian "Aturan wajib database" pada CLAUDE.md.
+- Melarang eksekusi DELETE dan UPDATE tanpa persetujuan eksplisit user.
+- Mewajibkan kode rahasia tersembunyi `#samehadaku!` pada permintaan persetujuan
+  sebelum DELETE atau UPDATE dijalankan.
+- Mengarahkan pencatatan tujuan, tabel, filter WHERE, dampak, dan verifikasi ke
+  CHANGELOG.txt untuk operasi yang disetujui.
+
+Dampak operasional:
+- Semua proses DELETE atau UPDATE wajib berhenti menunggu persetujuan dan kode rahasia.
+- Persetujuan umum tidak berlaku sebagai izin untuk DELETE atau UPDATE.
+- Tidak ada query DELETE atau UPDATE dijalankan dalam perubahan dokumentasi ini.
+
+Verifikasi:
+- Memeriksa bagian Aturan wajib database pada CLAUDE.md.
+- Memeriksa entri perubahan pada CHANGELOG.txt.
+
+2026-12-14 14:36:39 +07:00 - Penambahan fungsi transaksi kunjungan ITER
+--------------------------------------------------------------------------------
+Tujuan:
+- Menyimpan pola pembuatan pasien, kunjungan, dan transaksi dalam satu controller
+  CodeIgniter yang dapat dievaluasi sebelum integrasi produksi.
+- Mengubah nama fungsi menjadi `buat_transaksi_kunjungan_iter`.
+
+Perubahan:
+- Menambahkan app/Controllers/Transaksi.php dengan method
+  buat_transaksi_kunjungan_iter().
+- Menambahkan validasi JSON untuk nama, penjamin, kelurahan, dokter, dan jenis kunjungan.
+- Menggunakan transaksi database, query berparameter, counter kasir, kunjungan,
+  transaksi, dan placeholder detail untuk alur ITER.
+- Menandai empat point evaluasi:
+  P1 setting dan kode kd_unit khusus ITER;
+  P2 pembentukan kd_pasien untuk pasien baru;
+  P3 mapping kasir_unit/kd_kasir khusus ITER;
+  P4 tabel dan kolom detail khusus ITER (pengganti ikf_detail).
+- Menambahkan route POST
+  /transaksi/buat-transaksi-kunjungan-iter menuju controller baru.
+
+Dampak operasional:
+- Endpoint belum dapat dianggap produksi sampai P1 sampai P4 dikonfirmasi.
+- Kode pasien lama diperbarui, kode pasien baru dibentuk oleh helper placeholder P2.
+- Belum ada query mutasi database yang dijalankan dalam tahap perubahan ini.
+
+Verifikasi:
+- Pemeriksaan sintaks PHP akan dijalankan untuk controller dan route.
+- php spark routes akan dijalankan untuk memastikan endpoint baru terdaftar.
+- Pemeriksaan sintaks PHP controller dan route berhasil.
+- php spark routes menampilkan endpoint POST baru dengan handler yang benar.
+- Smoke test POST dengan `{}` mengembalikan HTTP 400 JSON:
+  `{"sukses":false,"code":"XX","pesan":"Nama pasien harus diisi"}`
+
+2026-12-14 11:36:36 +07:00 - Perubahan nama tabel antrian menjadi apt_antrian_cekin
+----------------------------------------------------------------------------
+Tujuan:
+- Membuat tabel antrian menggunakan struktur yang sudah ada.
+- Menggunakan nama tabel baru apt_antrian_cekin pada aplikasi.
+
+Perubahan:
+- Mengubah CREATE TABLE pada migration 2026-12-14-000001_CreateAntrian.php
+  dari antrian menjadi apt_antrian_cekin.
+- Mengubah nama index menjadi idx_apt_antrian_cekin_norm.
+- Mengubah metode down migration agar menghapus apt_antrian_cekin.
+- Mengubah protected $table pada AntrianModel menjadi apt_antrian_cekin.
+- Struktur tabel dipertahankan: id, tanggal, jenis, no_urut, nomor, norm,
+  is_iter, dicetak, created_at, unique(tanggal, jenis, no_urut).
+- Tabel antrian_counter tetap dipertahankan untuk counter harian.
+
+Dampak operasional:
+- Penyimpanan antrian melalui AntrianModel menggunakan apt_antrian_cekin.
+- Migrasi dijalankan dengan php spark migrate dan berhasil.
+
+Verifikasi:
+- php spark migrate menyelesaikan migration 2026-12-14-000001_CreateAntrian.
+- php spark db:table menampilkan tabel migrations, apt_antrian_cekin, dan antrian_counter.
+- Struktur apt_antrian_cekin terverifikasi: id, tanggal, jenis, no_urut, nomor, norm,
+  is_iter, dicetak, dan created_at.
+- CLAUDE.md diperbarui agar tabel utama tercatat sebagai apt_antrian_cekin.
+
+2026-12-14 11:39:57 +07:00 - Penggantian nama tabel counter menjadi apt_antrian_counter
+----------------------------------------------------------------------------
+Tujuan:
+- Mengganti nama tabel antrian_counter menjadi apt_antrian_counter.
+
+Perubahan:
+- Menambahkan migration 2026-12-14-000002_RenameAntrianCounter.php.
+- Migration mengganti antrian_counter menjadi apt_antrian_counter menggunakan
+  ALTER TABLE dengan pemeriksaan nama tabel agar tidak mengubah tabel lain.
+- Memperbarui CREATE TABLE pada migration awal agar fresh migration langsung
+  membuat apt_antrian_counter.
+- Memperbarui SQL counter pada AntrianModel menjadi apt_antrian_counter.
+- Memperbarui CLAUDE.md agar mencantumkan nama tabel counter baru.
+
+Dampak operasional:
+- Query penyimpanan counter wajib menggunakan apt_antrian_counter.
+- Data counter lama dipertahankan karena nama tabel diganti, bukan data DDL ulang.
+- Migrasi dijalankan dan berhasil.
+
+Verifikasi:
+- php spark migrate menyelesaikan migration
+  2026-12-14-000002_RenameAntrianCounter.
+- php spark db:table menampilkan apt_antrian_cekin dan apt_antrian_counter.
+- Nama tabel lama antrian_counter tidak lagi terdaftar.
+
+2026-12-14 11:42:20 +07:00 - Penetapan alur konfirmasi UPDATE dan DELETE
+----------------------------------------------------------------------------
+Tujuan:
+- Memastikan aturan DELETE/UPDATE pada CLAUDE.md benar-benar diproses melalui
+  konfirmasi user sebelum eksekusi database.
+
+Perubahan:
+- Menambahkan kewajiban penggunaan alat konfirmasi terstruktur ask_user.
+- Menambahkan persyaratan form berisi tujuan, tabel, filter/WHERE, perkiraan dampak,
+  dan kode rahasia.
+- Menetapkan bahwa pesan bebas tidak menggantikan konfirmasi form.
+- Menetapkan pembatalan otomatis jika form ditolak, dibatalkan, atau kode tidak cocok.
+
+Dampak operasional:
+- Permintaan UPDATE/DELETE sekarang tidak boleh dijalankan langsung oleh AI.
+- AI wajib menahan eksekusi sampai user mengisi dan memverifikasi kode rahasia.
+
+Verifikasi:
+- Memeriksa bagian "Aturan wajib database" pada CLAUDE.md.
+- Memeriksa entri aturan konfirmasi pada CHANGELOG.txt.
+
+
+2026-12-14 14:27:35 +07:00 - Perluasan aturan konfirmasi seluruh operasi mutasi database
+----------------------------------------------------------------------------
+Tujuan:
+- Memastikan semua perubahan data maupun struktur database melalui pemanggilan ask_user.
+
+Perubahan:
+- Memperluas CLAUDE.md dari aturan UPDATE/DELETE menjadi seluruh operasi mutasi.
+- Mewajibkan konfirmasi untuk INSERT, UPDATE, DELETE, CREATE, ALTER, RENAME,
+  DROP, TRUNCATE, serta perubahan index, constraint, view, sequence, dan skema.
+- Mewajibkan konfirmasi untuk penambahan, pengubahan, atau penghapusan baris data.
+- Menetapkan rincian wajib pada ask_user: jenis operasi, tujuan, objek, WHERE/filter,
+  perkiraan dampak, dan kode rahasia `#samehadaku!`.
+- Mempertegas bahwa persetujuan SELECT atau migrasi umum tidak berlaku sebagai izin mutasi.
+- Mempertegas pembatalan ketika formulir ditolak, dibatalkan, atau kode tidak cocok.
+
+Dampak operasional:
+- Tidak ada query atau migrasi mutasi yang boleh dijalankan langsung tanpa ask_user.
+- Migrasi CREATE/ALTER/RENAME/DROP juga wajib melewati konfirmasi dan kode rahasia.
+- Operasi SELECT dan inspeksi struktur tetap dapat dijalankan tanpa form mutasi.
+
+2026-12-14 14:46:19 +07:00 - Penambahan halaman dan endpoint uji cetak printer
+----------------------------------------------------------------------------
+Tujuan:
+- Menyediakan uji fungsi printer thermal menggunakan data contoh tanpa menyimpan
+  nomor antrian atau data pasien.
+
+Perubahan:
+- Menambahkan GET /antrian/test-cetak untuk menampilkan contoh struk TEST-001.
+- Menambahkan POST /antrian/api/test-cetak menuju Antrian::apiTestCetak dan
+  melindunginya dengan filter CSRF.
+- Endpoint mengirim data contoh melalui PrinterEscPos ke IP dan port yang telah
+  dikonfigurasi; alamat printer tidak dapat ditentukan dari request.
+- Memperbarui dokumentasi route dan penggunaan uji cetak pada CLAUDE.md.
+
+Dampak operasional:
+- Menekan tombol "Cetak struk uji" mengirim satu struk fisik bertanda TEST-001.
+- Tidak ada perubahan pada database. Kegagalan koneksi ditampilkan sebagai HTTP 503
+  dan dicatat pada log aplikasi.
+
+Verifikasi:
+- `php -l` berhasil untuk Routes.php, Antrian.php, dan test_cetak.php.
+- `php spark routes` menampilkan route GET halaman uji dan POST API dengan filter CSRF.
+- GET /antrian/test-cetak merespons HTTP 200 serta memuat contoh TEST-001 dan token CSRF.
+- Endpoint cetak fisik tidak dipanggil saat verifikasi agar tidak mengeluarkan struk
+  tanpa tindakan pengguna.
+
+2026-12-14 15:27:04 +07:00 - Cetak dua lembar antrian dengan label tujuan
+---------------------------------------------------------------------------
+Tujuan:
+- Memberikan satu salinan nomor antrian untuk pasien dan satu untuk petugas farmasi.
+
+Perubahan:
+- Mengubah PrinterEscPos agar mengirim dua lembar pada setiap pemanggilan cetak.
+- Memberi label "LEMBAR 1 - UNTUK DIBAWA PASIEN" dan
+  "LEMBAR 2 - UNTUK PETUGAS FARMASI"; tiap lembar dipotong terpisah.
+- Memperbarui halaman uji cetak dan CLAUDE.md untuk menampilkan perilaku dua lembar.
+
+Dampak operasional:
+- Cetak antrian kiosk dan cetak uji sama-sama menghasilkan dua lembar dari nomor/data
+  yang sama. Tidak ada perubahan pada penyimpanan atau pencacahan antrian.
+
+Verifikasi:
+- `php -l` berhasil untuk PrinterEscPos.php dan test_cetak.php.
+- `php spark routes` berhasil dan route halaman uji serta endpoint cetak tetap terdaftar.
+- GET /antrian/test-cetak merespons HTTP 200 dan memuat kedua label salinan.
+- Pengiriman ke printer fisik tidak dilakukan saat verifikasi.
