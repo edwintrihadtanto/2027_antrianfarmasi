@@ -17,9 +17,88 @@ class Antrian extends BaseController
         return view('antrian/kiosk');
     }
 
+    private function urlJadwalIter(string $norm): string
+    {
+        $basePath = rtrim((string) parse_url(site_url('antrian'), PHP_URL_PATH), '/');
+
+        return $basePath . '/iter-belum-waktunya/' . rawurlencode($norm);
+    }
+
     public function halamanTestCetak()
     {
         return view('antrian/test_cetak');
+    }
+
+    public function halamanJadwalIterBelumWaktunya(string $norm)
+    {
+        $norm = preg_replace('/[^0-9]/', '', trim($norm)) ?? '';
+        if (strlen($norm) !== 7) {
+            $this->response->setStatusCode(400);
+
+            return view('antrian/iter_belum_waktunya', [
+                'status' => 'invalid',
+                'norm' => $norm,
+                'jadwal' => [],
+                'asal_kd_unit' => null,
+            ]);
+        }
+
+        try {
+            $jadwal = (new PasienModel())->cariJadwalIterBerikutnya($norm);
+        } catch (DatabaseException $e) {
+            log_message('error', 'Pemeriksaan jadwal ITER gagal: ' . $e->getMessage());
+            $this->response->setStatusCode(503);
+
+            return view('antrian/iter_belum_waktunya', [
+                'status' => 'database_error',
+                'norm' => $norm,
+                'jadwal' => [],
+                'asal_kd_unit' => null,
+            ]);
+        }
+
+        if ($jadwal === []) {
+            $this->response->setStatusCode(404);
+
+            return view('antrian/iter_belum_waktunya', [
+                'status' => 'not_found',
+                'norm' => $norm,
+                'jadwal' => [],
+                'asal_kd_unit' => null,
+            ]);
+        }
+
+        $bulanIndonesia = [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ];
+        $jadwalTampil = [];
+        foreach ($jadwal as $item) {
+            $tanggal = new \DateTimeImmutable((string) $item['tgl_jadwal']);
+            $jadwalTampil[] = [
+                'tanggal' => $tanggal->format('d-m-Y'),
+                'tanggal_panjang' => $tanggal->format('j') . ' '
+                    . $bulanIndonesia[(int) $tanggal->format('n')] . ' ' . $tanggal->format('Y'),
+                'iter_ke' => $item['iter_ke'] ?? null,
+            ];
+        }
+
+        return view('antrian/iter_belum_waktunya', [
+            'status' => 'not_due',
+            'norm' => $norm,
+            'jadwal' => $jadwalTampil,
+            'asal_kd_unit' => $jadwal[0]['asal_kd_unit'] ?? null,
+        ]);
     }
 
     public function apiTestCetak()
@@ -47,7 +126,7 @@ class Antrian extends BaseController
         ]);
     }
 
-    // 1. Scan no. RM -> cek pasien dan status iter
+    // Pencarian pasien tetap nonaktif; hanya mengecek jadwal ITER yang akan datang.
     public function pasien(string $norm)
     {
         $norm = preg_replace('/[^0-9]/', '', trim($norm)) ?? '';
@@ -56,17 +135,31 @@ class Antrian extends BaseController
         }
 
         try {
-            $pasien = (new PasienModel())->cariDenganIter($norm);
+            $jadwal = (new PasienModel())->cariJadwalIterBerikutnya($norm);
         } catch (DatabaseException $e) {
-            log_message('error', 'Koneksi data pasien gagal: ' . $e->getMessage());
-            return $this->respond(['pesan' => 'Database pasien sedang tidak tersedia. Hubungi petugas.', 'csrf' => csrf_hash()], 503);
+            log_message('error', 'Pemeriksaan jadwal ITER gagal: ' . $e->getMessage());
+
+            return $this->respond([
+                'pesan' => 'Jadwal pengambilan obat sedang tidak dapat diperiksa. Hubungi petugas.',
+                'csrf' => csrf_hash(),
+            ], 503);
         }
 
-        if (! $pasien) {
-            return $this->respond(['pesan' => "No. rekam medis {$norm} tidak ditemukan.", 'csrf' => csrf_hash()], 404);
+        if ($jadwal !== []) {
+            return $this->respond([
+                'kode' => 'ITER_BELUM_WAKTUNYA',
+                'pesan' => 'Pengambilan obat ITER belum waktunya.',
+                'url' => $this->urlJadwalIter($norm),
+                'csrf' => csrf_hash(),
+            ], 409);
         }
 
-        return $this->respond($pasien);
+        return $this->respond([
+            'norm' => $norm,
+            'nama' => 'Pasien',
+            'iter' => false,
+            'csrf' => csrf_hash(),
+        ]);
     }
 
     // 2-3. Pilih jenis antrian -> simpan -> cetak
@@ -84,14 +177,30 @@ class Antrian extends BaseController
         }
 
         try {
-            $pasien = (new PasienModel())->cariDenganIter($norm);
+            $jadwal = (new PasienModel())->cariJadwalIterBerikutnya($norm);
         } catch (DatabaseException $e) {
-            log_message('error', 'Koneksi data pasien gagal: ' . $e->getMessage());
-            return $this->respond(['pesan' => 'Database pasien sedang tidak tersedia. Hubungi petugas.', 'csrf' => csrf_hash()], 503);
+            log_message('error', 'Pemeriksaan jadwal ITER gagal saat membuat antrian: ' . $e->getMessage());
+
+            return $this->respond([
+                'pesan' => 'Jadwal pengambilan obat sedang tidak dapat diperiksa. Hubungi petugas.',
+                'csrf' => csrf_hash(),
+            ], 503);
         }
-        if (! $pasien) {
-            return $this->respond(['pesan' => 'Pasien tidak ditemukan.', 'csrf' => csrf_hash()], 404);
+
+        if ($jadwal !== []) {
+            return $this->respond([
+                'kode' => 'ITER_BELUM_WAKTUNYA',
+                'pesan' => 'Pengambilan obat ITER belum waktunya.',
+                'url' => $this->urlJadwalIter($norm),
+                'csrf' => csrf_hash(),
+            ], 409);
         }
+
+        $pasien = [
+            'norm' => $norm,
+            'nama' => 'Pasien',
+            'iter' => false,
+        ];
 
         $model = new AntrianModel();
         $db    = db_connect();

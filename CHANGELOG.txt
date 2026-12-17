@@ -411,3 +411,555 @@ Verifikasi:
 - `php spark routes` berhasil dan route halaman uji serta endpoint cetak tetap terdaftar.
 - GET /antrian/test-cetak merespons HTTP 200 dan memuat kedua label salinan.
 - Pengiriman ke printer fisik tidak dilakukan saat verifikasi.
+
+2026-12-17 23:21:57 +07:00 - Instalasi dependency Composer
+-----------------------------------------------------------------------------
+Tujuan:
+- Menginstal seluruh dependency aplikasi berdasarkan composer.lock.
+
+Perubahan:
+- Menjalankan `composer install --no-interaction`.
+- Dependency vendor terpasang, termasuk CodeIgniter Framework v4.7.7 dan tooling
+  pengembangan yang tercantum pada lock file.
+
+Dampak operasional:
+- Folder vendor tersedia untuk bootstrap aplikasi dan perintah pengembangan.
+- Tidak ada migrasi atau mutasi database dijalankan.
+- Tidak ada perubahan pada kode aplikasi, konfigurasi, route, atau skema database
+  dari proses instalasi ini.
+
+Verifikasi:
+- Composer install selesai dengan exit code 0.
+- Autoloader berhasil digenerasi.
+
+2026-12-17 23:27:12 +07:00 - Perbaikan bootstrap URL root localhost
+-----------------------------------------------------------------------------
+Tujuan:
+- Mengatasi hang atau timeout saat membuka URL root dan /index.php.
+
+Perubahan:
+- Mengubah index.php root agar memuat public/index.php menggunakan jalur absolut.
+- Jalur absolut mencegah require relatif memuat ulang index.php root secara rekursif
+  setelah working directory dipindahkan ke folder public.
+
+Dampak operasional:
+- URL root dapat memuat route GET / yang sama dengan /antrian.
+- Bootstrap /antrian dan akses front controller publik tetap menggunakan CodeIgniter.
+- Tidak ada perubahan database, route, dependency, atau struktur aplikasi.
+
+Verifikasi:
+- Pengujian HTTP root dan /antrian akan dijalankan setelah perubahan.
+
+2026-12-17 23:34:44 +07:00 - Responsif kiosk dan tombol mode malam
+-----------------------------------------------------------------------------
+Tujuan:
+- Membuat tampilan antrian nyaman digunakan pada layar kecil dan menambahkan
+  kontrol mode malam di pojok kanan atas.
+
+Perubahan:
+- Menyesuaikan ukuran teks, panel, input, keypad, serta pilihan antrian dengan
+  ukuran viewport; layout pilihan beralih menjadi satu kolom pada layar sempit.
+- Menambahkan tombol ikon mode malam/terang yang dapat digunakan melalui keyboard.
+- Mode awal mengikuti preferensi sistem; pilihan manual berlaku selama halaman aktif.
+
+Dampak operasional:
+- Alur scan, validasi pasien, pemilihan jenis antrian, dan pencetakan tidak berubah.
+- Tidak ada perubahan route, konfigurasi, dependency, atau database.
+
+Verifikasi:
+- `php -l app\Views\antrian\kiosk.php` dan `php spark routes` berhasil.
+- GET `/antrian` menghasilkan HTTP 200 dan memuat tombol mode serta meta viewport.
+- Uji browser pada lebar 360 px tidak menunjukkan horizontal overflow; tombol mode
+  berhasil mengganti tema dan label aksesibilitas.
+
+2026-12-17 23:41:41 +07:00 - Penyempurnaan ikon tema dan interaksi keypad
+-----------------------------------------------------------------------------
+Tujuan:
+- Menyelaraskan ikon dengan mode terang/malam yang aktif dan memberi umpan balik
+  saat tombol keypad diarahkan atau ditekan.
+
+Perubahan:
+- Membaca mode warna aktual sebelum mengganti ikon dan memperbarui status mode
+  pada tombol tema; transisi ikon menghormati preferensi reduced motion.
+- Menambahkan perubahan warna, elevasi, dan efek tekan pada tombol keypad.
+
+Dampak operasional:
+- Tidak mengubah alur pemindaian, validasi, atau pembuatan nomor antrian.
+- Tidak ada perubahan route atau database.
+
+Verifikasi:
+- `php -l app\Views\antrian\kiosk.php` dan `git diff --check` berhasil.
+- GET `/antrian` menghasilkan HTTP 200.
+- Uji browser mengonfirmasi mode/ikon berganti dua arah; hover tombol angka
+  mengangkat tombol dan memberi bayangan, sedangkan saat ditekan tombol mengecil.
+
+2026-12-18 00:24:14 +07:00 - Revisi alur kelayakan antrian farmasi
+-----------------------------------------------------------------------------
+Tujuan:
+- Mendokumentasikan pemeriksaan pendaftaran hari ini dan jadwal pengambilan obat
+  iter sebelum pasien dapat membuat nomor antrian.
+
+Perubahan:
+- Memperbarui bagian "Alur kerja aplikasi" di `CLAUDE.md` untuk menjelaskan
+  pencarian pasien, join `kunjungan` dengan `transaksi`, pemeriksaan
+  `apt_resep_iter_jadwal`, pemberitahuan tanggal jadwal, dan pendaftaran otomatis
+  hanya bagi pasien iter yang jadwalnya hari ini.
+- Menjelaskan bahwa pasien yang lolos pemeriksaan melanjutkan ke pemilihan
+  `DITUNGGU` atau `DIANTAR` dan proses pencetakan yang sudah ada.
+
+Dampak operasional:
+- Perubahan dokumentasi saja; tidak mengubah kode aplikasi atau menjalankan
+  operasi database.
+
+Verifikasi:
+- Ditinjau konsistensi alur kondisi terdaftar/belum terdaftar dan jadwal iter.
+
+2026-12-18 00:33:10 +07:00 - Pengujian kiosk medrec 0000002
+-----------------------------------------------------------------------------
+Tujuan:
+- Menguji keterhubungan halaman kiosk dan endpoint pencarian pasien untuk
+  medrec `0000002`.
+
+Metode dan persetujuan mutasi:
+- Memastikan GET `/antrian` tersedia dari URL lokal.
+- Memanggil GET `/antrian/api/pasien/0000002` setelah persetujuan eksplisit
+  melalui formulir konfirmasi.
+- Pemeriksaan berpotensi mengakses tabel `pasien`, `kunjungan`, `transaksi`,
+  dan `apt_resep_iter_jadwal`.
+- Jika belum terdaftar dan jadwal ITER hari ini, aplikasi berpotensi menyimpan
+  baris baru ke `kunjungan` dan `transaksi`. Tidak ada filter WHERE yang
+  mengubah baris lama; perkiraan dampak maksimal dua baris baru bila kelayakan
+  terpenuhi.
+- Verifikasi kode rahasia persetujuan cocok dan mutasi dibatalkan otomatis jika
+  persetujuan tidak sah.
+
+Dampak operasional:
+- Tidak ada perubahan kode atau data yang berhasil dibuat pada pengujian ini.
+- Endpoint pasien gagal dengan HTTP 503 karena koneksi database sumber tidak
+  tersedia. Dengan demikian, tidak ada pendaftaran kunjungan atau transaksi baru
+  yang dapat dibuat pada percobaan ini.
+
+Verifikasi:
+- `GET /antrian` dan alias `GET /antrian` dari URL root mengembalikan HTTP 200.
+- `GET /antrian/api/pasien/0000002` mengembalikan respons JSON 503:
+  `Database pasien sedang tidak tersedia. Hubungi petugas.`
+- Respons masih menyertakan token CSRF baru.
+- Tidak ada antrian atau struk baru yang dibuat karena cetak/penyimpanan antrian
+  tidak dipanggil dan database pasien tidak tersedia.
+
+2026-12-18 00:35:57 +07:00 - Pengujian kiosk medrec 0-00-00-02
+-----------------------------------------------------------------------------
+Tujuan:
+- Menguji normalisasi format medrec bertanda hubung dan endpoint pencarian
+  pasien untuk `0-00-00-02`.
+
+Metode dan persetujuan mutasi:
+- Memanggil GET `/antrian/api/pasien/0-00-00-02` setelah persetujuan eksplisit
+  melalui formulir konfirmasi.
+- Sistem menormalkan medrec menjadi `0000002` di server dan berpotensi
+  mengakses tabel `pasien`, `kunjungan`, `transaksi`, dan
+  `apt_resep_iter_jadwal`.
+- Jika belum terdaftar dan jadwal ITER hari ini, aplikasi berpotensi menyimpan
+  maksimal dua baris baru pada `kunjungan` dan `transaksi`.
+- Tidak ada filter WHERE yang mengubah baris lama dan tidak ada pemanggilan
+  endpoint cetak atau penyimpanan nomor antrian.
+
+Dampak operasional:
+- Tidak ada perubahan data atau nomor antrian pada pengujian ini.
+- Endpoint pasien gagal dengan HTTP 503 karena database sumber tidak tersedia.
+
+Verifikasi:
+- Respons HTTP: `503 Service Unavailable`.
+- Respons JSON: `Database pasien sedang tidak tersedia. Hubungi petugas.`
+- Respons menyertakan token CSRF baru.
+- Pendaftaran kunjungan, transaksi, dan pencetakan struk tidak dapat dijalankan
+  karena koneksi database pasien gagal sebelum pencarian pasien.
+
+2026-12-18 00:49:03 +07:00 - Perbaikan alur pengecekan kiosk dan tabel antrian
+-----------------------------------------------------------------------------
+Tujuan:
+- Menyesuaikan pencarian pasien, pemeriksaan jadwal ITER, dan penyimpanan antrian
+  dengan skema database SIMRS serta alur yang dijelaskan pada CLAUDE.md.
+
+Perubahan:
+- Memperbaiki app/Models/PasienModel.php agar mencari pasien pada kolom aktual
+  `pasien.kd_pasien`, menyesuaikan nama dan nomor rekam medis dengan/nilai
+  bertanda hubung, serta mengembalikan `norm`, `kd_pasien`, `nama`, dan status ITER.
+- Mengganti sumber status ITER dari tabel `resep` yang tidak ada menjadi tabel
+  `apt_resep_iter_jadwal` berdasarkan `kd_pasien` dan `tgl_jadwal`.
+- Menambahkan pemeriksaan pendaftaran hari ini melalui join `kunjungan` dan
+  `transaksi` pada `kd_pasien`, `urut_masuk`, dan tanggal transaksi.
+- Menolak pengecekan yang belum waktunya dengan tanggal jadwal ITER dan status
+  `terdaftar_hari_ini`.
+- Menambahkan pendaftaran kunjungan/transaksi otomatis hanya untuk jadwal ITER
+  yang jatuh pada hari ini, menggunakan unit jadwal dan mapping `kasir_unit`.
+- Memperbarui app/Controllers/Antrian.php agar pemindaian dan pencetakan memakai
+  ulang pemeriksaan kelayakan server dan tidak membuat nomor sebelum lolos.
+- Menjalankan migrasi yang membuat apt_antrian_cekin beserta index norm,
+  apt_antrian_counter, dan riwayat migration terdaftar.
+
+Persetujuan mutasi:
+- Operasi disetujui melalui formulir kode rahasia.
+- Cakupan: CREATE TABLE/DDL untuk apt_antrian_cekin dan apt_antrian_counter.
+- Tidak ada UPDATE/DELETE terhadap data lama; migrasi hanya menambah struktur
+  yang belum ada.
+
+Dampak operasional:
+- Medrec bertanda hubung dan tanpa tanda hubung dinormalisasi ke 7 digit.
+- Pasien tanpa jadwal hari ini atau jadwal yang belum waktunya tidak dapat
+  melanjutkan pilihan antrian.
+- Pasien dengan jadwal hari ini dapat diproses pendaftaran otomatis sebelum
+  nomor antrian dibuat.
+- Nomor antrian hanya dapat disimpan ke apt_antrian_cekin setelah pemeriksaan
+  kelayakan server berhasil.
+
+Verifikasi:
+- php -l berhasil untuk PasienModel.php, Antrian.php, dan AntrianModel.php.
+- php spark migrate menyelesaikan seluruh migration baru.
+- php spark db:table menampilkan apt_antrian_cekin dan apt_antrian_counter.
+- Struktur apt_antrian_cekin terverifikasi: id, tanggal, jenis, no_urut, nomor,
+  norm, is_iter, dicetak, dan created_at.
+- Struktur apt_antrian_counter terverifikasi: tanggal, jenis, dan terakhir.
+- GET /antrian/api/pasien/0-00-00-02 mengembalikan HTTP 409:
+  jadwal pengambilan 2026-11-18 bukan hari ini; tidak ada kunjungan/transaksi/
+  nomor antrian baru yang dibuat oleh percobaan ini.
+
+2026-12-18 00:41:51 +07:00 - Dump query pemeriksaan pasien 0-00-00-02
+-----------------------------------------------------------------------------
+Tujuan:
+- Menjalankan dump terarah untuk memeriksa keberadaan pasien medrec
+  `0-00-00-02` pada database PostgreSQL sumber.
+
+Metode:
+- Menjalankan query `SELECT` read-only terhadap database `localsimrs`.
+- Memeriksa tabel `information_schema.columns` untuk skema tabel `pasien`.
+- Mencocokkan `0000002` pada `kode_lama`, `no_reg_lama`, dan `kd_pasien`
+  setelah menghilangkan tanda hubung dan spasi.
+
+Dampak operasional:
+- Tidak ada perubahan data atau struktur; seluruh operasi bersifat read-only.
+- Hasil menemukan satu pasien pada tabel `pasien`:
+  `kd_pasien = 0-00-00-02`, `nama = MR.X`.
+- Struktur tabel aktual menggunakan `kd_pasien`, `kode_lama`, dan `no_reg_lama`,
+  bukan kolom `norm` yang diasumsikan oleh `PasienModel::cariDenganIter()`.
+
+Verifikasi:
+- Database aktif terdeteksi sebagai `localsimrs`.
+- Kolom `norm` dan tabel `resep` tidak tersedia pada skema yang diperiksa,
+  sehingga query model saat ini menghasilkan `Database pasien sedang tidak
+  tersedia` pada endpoint kiosk meskipun pasien ditemukan di tabel aktual.
+- Tidak ada operasi mutasi, cetak struk, atau pembuatan nomor antrian.
+
+2026-12-18 01:01:41 +07:00 - Pilihan jenis antrian melalui modal tanpa pencarian pasien
+--------------------------------------------------------------------------------------
+Tujuan:
+- Menampilkan pilihan DITUNGGU dan DIANTAR dalam modal setelah nomor rekam medis
+  berhasil divalidasi formatnya.
+- Menonaktifkan sementara lookup pasien agar alur kiosk dapat dipakai tanpa
+  koneksi ke database pasien.
+
+Perubahan:
+- app/Controllers/Antrian.php hanya memvalidasi format nomor pada endpoint pasien
+  dan menggunakan data placeholder saat menyimpan serta mencetak antrian.
+- app/Views/antrian/kiosk.php menampilkan pilihan jenis antrian sebagai dialog
+  modal, dengan validasi nomor tetap dilakukan melalui endpoint aplikasi dan
+  URL API memakai path same-origin.
+- CHANGELOG.txt mencatat perubahan dan dampak operasionalnya.
+
+Dampak operasional:
+- Semua nomor rekam medis berformat 7 digit dapat melanjutkan ke pemilihan
+  antrian tanpa diverifikasi terhadap data pasien atau status resep.
+- Nama struk menggunakan placeholder "Pasien"; status ITER dianggap false
+  sementara pencarian pasien dinonaktifkan.
+- Penyimpanan nomor dan pengiriman ke printer tetap berjalan seperti sebelumnya.
+
+Verifikasi:
+- `php -l app/Controllers/Antrian.php` berhasil.
+- `node --check` pada JavaScript inline view dan `git diff --check` berhasil.
+- GET `/antrian/api/pasien/1234567` mengembalikan HTTP 200 dengan payload
+  placeholder tanpa pencarian database.
+- Uji browser menampilkan modal setelah klik cek, beserta tombol DITUNGGU dan
+  DIANTAR serta nomor rekam medis yang telah diformat.
+- Tidak ada query atau perubahan database yang dijalankan.
+
+2026-12-18 01:15:21 +07:00 - Penyelarasan tampilan kiosk dengan desain referensi
+-------------------------------------------------------------------------------
+Tujuan:
+- Menyamakan tampilan layar Langkah 1 kiosk dengan gambar referensi yang diberikan.
+
+Perubahan:
+- Mengubah header menjadi bar horizontal berisi identitas rumah sakit,
+  judul langkah, tombol mode, dan perangkat scanner.
+- Mengubah area utama menjadi dua panel berdampingan untuk pemindaian dan input
+  manual dengan ilustrasi barcode, keypad 3x4, tombol pemeriksaan, dan footer.
+- Menambahkan sinkronisasi input scan dan keypad agar kedua jalur tetap menggunakan
+  normalisasi nomor rekam medis yang sama.
+- Mempertahankan dialog pemilihan jenis antrian, layar hasil, CSRF, fetch API,
+  dan timeout pencetakan yang sudah ada.
+
+Dampak operasional:
+- Tidak ada perubahan route, database, endpoint, atau alur penyimpanan/pencetakan.
+- Tampilan kiosk lebih responsif pada layar desktop dan perangkat dengan lebar kecil.
+- Token CSRF dan respons endpoint API tetap diperbarui oleh logika JavaScript.
+
+Verifikasi:
+- Pemeriksaan sintaks PHP/HTML dan HTTP halaman dijalankan setelah perubahan.
+
+2026-12-18 01:25:34 +07:00 - Penggantian logo dan ilustrasi pemindaian kiosk
+-------------------------------------------------------------------------------
+Tujuan:
+- Mengganti brand-mark CSS dan ilustrasi barcode dengan aset gambar aplikasi.
+
+Perubahan:
+- app/Views/antrian/kiosk.php menggunakan assets/img/rssm.png pada brand header.
+- app/Views/antrian/kiosk.php menggunakan assets/img/foto_sedang_scan.png pada
+  area ilustrasi pemindaian barcode.
+- Teks identitas header diganti menjadi "RSUD dr. Soedono".
+
+Dampak operasional:
+- Tidak ada perubahan route, database, API, atau alur pemindaian/pencetakan.
+- Dua aset lokal baru menjadi tampilan visual header dan panel pemindaian.
+
+Verifikasi:
+- `php -l app/Views/antrian/kiosk.php` dan HTTP root/kiosk dijalankan setelah perubahan.
+
+2026-12-18 01:32:12 +07:00 - Penyelarasan modal pilihan antrian dengan referensi
+-------------------------------------------------------------------------------
+Tujuan:
+- Menata ulang pilihan DITUNGGU dan DIANTAR mengikuti tampilan gambar referensi.
+
+Perubahan:
+- app/Views/antrian/kiosk.php menampilkan identitas pasien, status pencarian,
+  informasi layanan, ikon, dan tombol batal/bantuan di dialog pilihan.
+- Dialog menggunakan ilustrasi lokal assets/img/ditunggu.png dan
+  assets/img/diantar.png pada masing-masing kartu antrian.
+- Menambahkan tata letak responsif dan penyesuaian warna untuk mode gelap.
+- CHANGELOG.txt mencatat perubahan dan verifikasi.
+
+Dampak operasional:
+- Tidak ada perubahan pada route, validasi nomor, pilihan jenis, penyimpanan
+  nomor, atau pengiriman cetak.
+- Pilihan antrian lebih jelas dan informatif; gambar dimuat dari aset lokal.
+
+Verifikasi:
+- `php -l app/Views/antrian/kiosk.php`, `node --check` pada JavaScript inline,
+  dan `git diff --check` berhasil.
+- Uji browser desktop 1280x800 dan mobile 390x844 berhasil; tidak ditemukan
+  overflow horizontal dan kedua aset ilustrasi termuat dengan sukses.
+- Tombol DITUNGGU dan DIANTAR tampil serta tetap dapat diakses dalam dialog.
+
+2026-12-18 01:47:39 +07:00 - Konfirmasi nomor dan notice global kiosk
+----------------------------------------------------------------------
+Tujuan:
+- Menampilkan hasil nomor antrean sesuai referensi, termasuk jenis layanan,
+  nomor rekam medis, instruksi, dan penanganan kegagalan cetak.
+- Menyediakan fungsi notice global yang dapat digunakan ulang di halaman kiosk
+  maupun halaman lain.
+
+Perubahan:
+- app/Views/antrian/kiosk.php menyusun ulang layar hasil dan menyediakan tombol
+  selesai untuk kembali ke awal kiosk.
+- assets/js/global-notice.js menyediakan fungsi global
+  `showGlobalNotice()` dan `clearGlobalNotice()` dengan isi teks aman dan tipe
+  info, sukses, peringatan, serta error.
+- assets/css/global-notice.css memberi gaya notice responsif; kegagalan cetak
+  menampilkan notice kuning sesuai gambar, sedangkan kegagalan kiosk memakai
+  notice error yang sama.
+- CHANGELOG.txt mencatat perubahan dan hasil verifikasi.
+
+Dampak operasional:
+- Hasil nomor antrean tetap tampil sampai pengguna menekan tombol selesai,
+  sehingga nomor dan petunjuk tidak hilang oleh reset otomatis.
+- Jika printer gagal, nomor yang sudah tersimpan tetap ditampilkan bersama
+  peringatan agar pasien menyimpan nomor atau menghubungi petugas.
+- Tidak ada route, query, atau perubahan database.
+
+Verifikasi:
+- Pemeriksaan sintaks PHP, JavaScript helper dan JavaScript inline, tampilan
+  browser desktop/mobile, serta simulasi respons API cetak tanpa menyimpan
+  antrean atau menghubungi printer dilakukan.
+
+2026-12-18 02:01:26 +07:00 - Penyederhanaan panel hasil dan countdown kembali
+----------------------------------------------------------------------------
+Tujuan:
+- Menghilangkan latar panel ganda pada hasil antrean dan memisahkan tombol
+  kembali dari kartu nomor.
+- Menambahkan hitung mundur lima detik sebelum kiosk kembali ke awal.
+
+Perubahan:
+- app/Views/antrian/kiosk.php menggunakan satu section/kartu hasil dan
+  menempatkan tombol Kembali beserta countdown di luar kartu.
+- Ikon home diganti ikon panah kembali; label tombol disederhanakan menjadi
+  "Kembali".
+- Timer otomatis kembali dibersihkan saat tombol ditekan atau layar di-reset.
+- CHANGELOG.txt mencatat perubahan dan verifikasi.
+
+Dampak operasional:
+- Hasil antrean dan notice tetap di dalam satu kartu, tanpa lapisan latar ganda.
+- Pasien dapat menekan Kembali langsung atau membaca hasil selama lima detik
+  sebelum kiosk otomatis kembali ke layar scan.
+- Tidak ada perubahan pada API, database, atau proses cetak.
+
+Verifikasi:
+- `php -l` pada view, `node --check` pada JavaScript inline dan helper global,
+  serta `git diff --check` berhasil.
+- Browser memastikan satu kartu hasil tanpa panel bertumpuk, tombol Kembali
+  berada di luar kartu, countdown berubah dari 5 ke 4, dan kiosk otomatis
+  kembali setelah lima detik.
+- Tombol Kembali manual juga diuji; respons API cetak disimulasikan sehingga
+  tidak ada antrean yang disimpan atau printer yang dihubungi.
+
+2026-12-18 02:08:25 +07:00 - Halaman terpisah untuk jadwal ITER mendatang
+--------------------------------------------------------------------------
+Tujuan:
+- Memberi halaman tersendiri saat pasien ITER datang sebelum tanggal
+  pengambilan yang dijadwalkan.
+
+Perubahan:
+- app/Models/PasienModel.php membaca `tgl_jadwal` dan `iter_ke` dari
+  `apt_resep_iter_jadwal` untuk menemukan jadwal mendatang terdekat berdasarkan
+  nomor rekam medis yang dinormalisasi.
+- app/Controllers/Antrian.php mengarahkan pemeriksaan nomor ke halaman jadwal
+  khusus ketika `tgl_jadwal` lebih besar dari tanggal hari ini.
+- Endpoint pembuatan antrean mengulangi pemeriksaan jadwal di server dan
+  menolak pembuatan antrean untuk jadwal mendatang.
+- app/Config/Routes.php menambahkan route halaman jadwal ITER.
+- CLAUDE.md memperbarui daftar route dan alur pemeriksaan saat ini.
+- app/Views/antrian/iter_belum_waktunya.php menampilkan tanggal jadwal dan
+  informasi bahwa pengambilan belum waktunya, terpisah dari kiosk.
+- app/Views/antrian/kiosk.php menangani respons jadwal ITER dan mengarahkan
+  pasien ke halaman informasi tersebut.
+
+Dampak operasional:
+- Pemeriksaan hanya membaca tabel jadwal ITER; tidak mencari data pasien lain
+  dan tidak mengubah data database.
+- Jadwal hari ini atau yang sudah lewat tidak memicu halaman “belum waktunya”.
+- Pemeriksaan ulang server mencegah pemilihan jenis antrean melewati jadwal
+  mendatang.
+
+Verifikasi:
+- `php -l` pada controller, model, route, dan view serta `node --check` pada
+  JavaScript kiosk berhasil.
+- `php spark routes` menampilkan route halaman jadwal ITER.
+- GET ke halaman terpisah menjalankan pemeriksaan jadwal secara read-only dan
+  merender halaman fallback saat tidak ditemukan jadwal mendatang.
+- Simulasi respons API 409 memastikan kiosk berpindah ke route halaman jadwal;
+  tidak ada data database yang dimutasi.
+
+2026-12-18 02:23:13 +07:00 - Menampilkan jadwal ITER lebih dari satu per unit asal
+--------------------------------------------------------------------------------
+Tujuan:
+- Menampilkan semua jadwal ITER mendatang milik nomor rekam medis yang sama
+  pada `asal_kd_unit` yang sama, bukan hanya jadwal terdekat.
+
+Perubahan:
+- app/Models/PasienModel.php mengambil semua jadwal mendatang pada unit asal
+  dari jadwal ITER terdekat.
+- app/Controllers/Antrian.php mengirim daftar tanggal, iterasi, dan unit asal
+  ke halaman informasi jadwal.
+- app/Views/antrian/iter_belum_waktunya.php menampilkan setiap jadwal sebagai
+  item tersendiri beserta jumlahnya jika lebih dari satu.
+- CLAUDE.md memperbarui dokumentasi field dan cara pengelompokan.
+- CHANGELOG.txt mencatat perubahan dan verifikasi.
+
+Dampak operasional:
+- Pemeriksaan tetap read-only dan tetap membatasi hasil pada satu nomor RM serta
+  unit asal jadwal terdekat.
+- Seluruh jadwal mendatang pada kelompok tersebut terlihat pasien; validasi
+  server dan pencegahan penerbitan nomor tidak berubah.
+
+Verifikasi:
+- Pemeriksaan sintaks PHP, route, dan whitespace diff dijalankan.
+- Halaman jadwal diuji dengan query baca-saja; dua jadwal untuk unit asal yang
+  sama tampil: 19-12-2026 (ITER ke-1) dan 30-12-2026 (ITER ke-2).
+- Tidak ada antrean yang dibuat atau data yang diubah.
+
+2026-12-18 02:31:23 +07:00 - Menyesuaikan tampilan halaman jadwal ITER
+--------------------------------------------------------------------------------
+Tujuan:
+- Menyesuaikan halaman informasi jadwal dengan desain referensi dan memperjelas
+  status setiap jadwal ITER.
+
+Perubahan:
+- app/Views/antrian/iter_belum_waktunya.php menampilkan identitas RSUD dr. Soedono,
+  peringatan kuning, jumlah jadwal dan unit asal, kartu jadwal bertanggal panjang,
+  status jadwal terdekat/berikutnya, informasi pasien, dan tombol kembali ke kiosk.
+- Grid responsif menampilkan seluruh jadwal, termasuk lebih dari dua item, dalam
+  dua kolom di layar lebar dan satu kolom di layar sempit.
+- app/Controllers/Antrian.php menyediakan tanggal panjang berbahasa Indonesia
+  untuk kartu jadwal dan instruksi pasien.
+
+Dampak operasional:
+- Pemeriksaan jadwal tetap read-only; tidak mengubah validasi kelayakan ITER atau
+  alur pencegahan penerbitan nomor antrian.
+- Halaman tetap menampilkan seluruh jadwal pada unit asal yang sama.
+
+Verifikasi:
+- `php -l` pada view dan controller serta `git diff --check` berhasil.
+- Route halaman jadwal merespons HTTP 200 untuk RM uji 0-00-00-02.
+- Hasil render menunjukkan dua jadwal di unit 206: 19 Desember 2026 (ITER ke-1)
+  dan 30 Desember 2026 (ITER ke-2), beserta elemen UI yang baru.
+- Tidak ada antrian yang dibuat atau data yang diubah.
+
+2026-12-18 02:38:31 +07:00 - Menyamakan halaman jadwal dengan tampilan kiosk
+--------------------------------------------------------------------------------
+Tujuan:
+- Memperjelas identitas RSUD dr. Soedono dan menyelaraskan ukuran, tipografi,
+  header, serta panel halaman jadwal dengan tampilan kiosk tanpa menggabungkan
+  route/halaman jadwal ke halaman kiosk.
+
+Perubahan:
+- app/Views/antrian/iter_belum_waktunya.php menggunakan header, warna, font,
+  ukuran judul, panel, dan tata letak responsif yang mengikuti gaya kiosk.
+- Identitas RSUD dr. Soedono dibuat sebagai baris header tersendiri di layar
+  sempit agar tidak mengecil atau tersembunyi.
+
+Dampak operasional:
+- Halaman jadwal ITER tetap berdiri sendiri dan tombol kembali tetap mengarah ke
+  kiosk; alur pencarian jadwal dan validasi server tidak berubah.
+
+Verifikasi:
+- `php -l` dan `git diff --check` berhasil.
+- Halaman RM uji 0-00-00-02 merespons HTTP 200 dan tetap menampilkan kedua jadwal.
+- Tampilan diperiksa di browser pada ukuran layar sempit dan lebar.
+- Tidak ada antrian yang dibuat atau data yang diubah.
+
+2026-12-18 02:40:34 +07:00 - Menambahkan countdown kembali ke halaman kiosk
+--------------------------------------------------------------------------------
+Tujuan:
+- Mengembalikan halaman jadwal ITER ke halaman awal secara otomatis setelah
+  pasien memiliki waktu untuk membaca informasi.
+
+Perubahan:
+- app/Views/antrian/iter_belum_waktunya.php menampilkan countdown 10 detik di
+  samping tombol kembali dan mengarahkan pasien ke halaman kiosk saat waktu habis.
+- Tombol kembali manual tetap dapat digunakan kapan saja.
+
+Dampak operasional:
+- Halaman jadwal ITER tetap terpisah; tidak ada perubahan pada pemeriksaan jadwal
+  atau proses pembuatan nomor antrian.
+
+Verifikasi:
+- `php -l` dan `git diff --check` berhasil.
+- Halaman uji merespons HTTP 200 dan menampilkan countdown awal 10 detik.
+- Browser otomatis berpindah ke `/antrian/` setelah countdown selesai.
+
+2026-12-18 02:43:29 +07:00 - Menyorot jadwal ITER terdekat
+--------------------------------------------------------------------------------
+Tujuan:
+- Memastikan seluruh jadwal tetap terlihat dan membantu pasien menemukan jadwal
+  yang paling dekat.
+
+Perubahan:
+- app/Views/antrian/iter_belum_waktunya.php tetap merender seluruh data jadwal
+  dan menandai jadwal pertama/terdekat dengan border berkedip teal-kuning.
+- Animasi diganti highlight border statis saat preferensi reduced motion aktif.
+
+Dampak operasional:
+- Tidak ada perubahan pada cakupan query jadwal, validasi, atau pembuatan antrian.
+
+Verifikasi:
+- `php -l` dan `git diff --check` berhasil.
+- Halaman RM 0-00-00-02 menampilkan dua jadwal; browser mengonfirmasi kartu
+  terdekat memakai animasi border dan jadwal berikutnya tetap ditampilkan.
+- Tidak ada antrian yang dibuat atau data yang diubah.

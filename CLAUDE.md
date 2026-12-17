@@ -33,6 +33,7 @@ Stack:
 |   |-- Models/PasienModel.php   Pencarian pasien dan status resep iter
 |   |-- Libraries/PrinterEscPos.php  Pengiriman data RAW ESC/POS
 |   |-- Views/antrian/kiosk.php      UI kiosk dan pemanggilan API
+|   |-- Views/antrian/iter_belum_waktunya.php  Informasi jadwal ITER mendatang
 |   `-- Database/Migrations/         Skema PostgreSQL antrian
 |-- public/
 |   |-- index.php             Front controller bawaan CodeIgniter
@@ -55,6 +56,7 @@ Rute aplikasi didefinisikan di `app/Config/Routes.php`:
 GET  /                         -> Antrian::index
 GET  /antrian                  -> Antrian::index (alias kompatibilitas)
 GET  /antrian/test-cetak       -> Antrian::halamanTestCetak
+GET  /antrian/iter-belum-waktunya/{norm}-> Antrian::halamanJadwalIterBelumWaktunya
 GET  /antrian/api/pasien/{norm}-> Antrian::pasien
 POST /antrian/api/cetak        -> Antrian::cetak
 POST /antrian/api/test-cetak   -> Antrian::apiTestCetak (CSRF)
@@ -86,7 +88,7 @@ JavaScript melakukan tiga tahap:
 2. Pemilihan `DITUNGGU` atau `DIANTAR`.
 3. Penyimpanan nomor dan pencetakan struk.
 
-### 2. Pencarian pasien
+### 2. Validasi nomor dan jadwal ITER
 
 Browser memanggil:
 
@@ -94,16 +96,23 @@ Browser memanggil:
 GET /antrian/api/pasien/{norm}
 ```
 
-Alur controller:
+Alur saat ini:
 
-1. Nomor rekam medis dibersihkan dan divalidasi.
-2. `PasienModel::cariDenganIter()` mencari pasien.
-3. Query memeriksa resep iter aktif:
-   - `iter > 0`
-   - `sisa_iter > 0`
-4. Respons JSON berisi `norm`, `nama`, dan `iter`.
-5. Kesalahan database dikembalikan sebagai HTTP 503.
-6. Pasien tidak ditemukan dikembalikan sebagai HTTP 404.
+1. Bersihkan dan validasi nomor rekam medis menjadi 7 digit.
+2. Pencarian identitas pasien sementara dinonaktifkan. Server membaca
+   `tgl_jadwal`, `iter_ke`, dan `asal_kd_unit` dari `apt_resep_iter_jadwal`.
+   Jika ada jadwal mendatang, halaman menampilkan semua jadwal mendatang
+   pasien pada unit asal yang sama dengan jadwal terdekat.
+3. Jika jadwal mendatang ditemukan, API merespons HTTP 409 dengan kode
+   `ITER_BELUM_WAKTUNYA`. Browser membuka halaman terpisah
+   `/antrian/iter-belum-waktunya/{norm}`; halaman tersebut memeriksa ulang
+   jadwal di server sebelum menampilkan tanggalnya.
+4. Jika tidak ada jadwal mendatang, pengguna dapat melanjutkan ke pemilihan
+   jenis antrian. Jadwal hari ini tidak dianggap sebagai jadwal yang belum
+   waktunya.
+5. API pembuatan nomor mengulangi pemeriksaan jadwal mendatang di server untuk
+   mencegah bypass dari browser. Jangan mempercayai status jadwal dari browser.
+6. Kesalahan database dikembalikan tanpa detail SQL atau stack trace.
 
 ### 3. Pembuatan dan pencetakan antrian
 
@@ -118,16 +127,18 @@ Browser mengirim:
 
 Nilai `jenis` hanya boleh `DITUNGGU` atau `DIANTAR`.
 
-Alur controller:
+Alur controller saat ini:
 
-1. Validasi jenis dan nomor rekam medis.
-2. Cari ulang data pasien di server; jangan percaya data dari browser.
-3. Panggil `AntrianModel::nomorBerikut()` untuk increment counter atomik PostgreSQL.
-4. Simpan record ke tabel `apt_antrian_cekin` dalam transaksi.
-5. Kirim struk ke printer ESC/POS.
-6. Tandai `dicetak = true` jika pengiriman berhasil.
-7. Jika printer gagal, nomor tetap tersimpan dan API mengembalikan status dengan nomor serta
-   `dicetak = false`.
+1. Validasi jenis antrian dan nomor rekam medis, lalu ulangi pemeriksaan jadwal
+   ITER mendatang di server.
+2. Jika ada jadwal mendatang, hentikan proses tanpa membuat nomor dan arahkan
+   pasien ke halaman informasi jadwal.
+3. Panggil `AntrianModel::nomorBerikut()` untuk increment counter atomik
+   PostgreSQL, lalu simpan record ke `apt_antrian_cekin` dalam transaksi.
+4. Kirim struk ke printer ESC/POS dan tandai `dicetak = true` jika pengiriman
+   berhasil.
+5. Jika printer gagal, nomor tetap tersimpan dan API mengembalikan status
+   dengan nomor serta `dicetak = false`.
 
 ## Database PostgreSQL
 
