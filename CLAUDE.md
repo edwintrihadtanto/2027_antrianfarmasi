@@ -145,9 +145,12 @@ Alur controller saat ini:
 Tabel utama:
 
 - `apt_antrian_cekin`: record setiap nomor yang terbentuk.
-- `apt_antrian_counter`: counter harian per jenis.
+- `apt_antrian_cekin_counter`: counter harian kiosk per jenis, terpisah dari tabel counter SIMRS.
 - `pasien`: sumber data pasien dari SIMRS.
-- `resep`: sumber status resep iter.
+- `apt_resep_iter_jadwal`: sumber status resep iter.
+- `unit`: sumber untuk mengetahui nama poli , kd_unit key
+- `kunjungan`: tersimpannya pendaftaran pasien.
+- `transaksi`: tersimpannya pendaftaran pasien.
 
 Migrasi dibuat untuk tabel antrian dan counter. Database pasien/SIMRS harus disesuaikan dengan
 nama tabel dan kolom sebenarnya. Jangan mengubah asumsi model kecuali skema sumber telah diverifikasi.

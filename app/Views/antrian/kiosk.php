@@ -151,7 +151,7 @@
   .barcode-illustration img {
     width: 100%;
     max-width: 430px;
-    height: 236px;
+    height: 500px;
     display: block;
     object-fit: contain;
   }
@@ -510,9 +510,9 @@
         </svg>
         <div><p class="name" id="pNama">Pasien: No. Rekam Medis</p><p class="norm" id="pNorm"></p></div>
       </div>
-      <span class="lookup-status">
+      <span class="lookup-status" id="lookupStatus">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-        Cari Pasien Nonaktif
+        <span id="lookupStatusText">Pasien Ditemukan</span>
       </span>
     </div>
     <div class="choices">
@@ -658,6 +658,7 @@
           ? current.nama
           : "Pasien: No. Rekam Medis";
         $("pNorm").textContent = "No. RM " + formatNorm(current.norm);
+        $("lookupStatusText").textContent = "Pasien Ditemukan";
         show("pick");
         document.querySelector(".choice").focus();
       })

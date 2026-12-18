@@ -15,16 +15,16 @@ class CreateAntrian extends Migration
                 jenis       VARCHAR(10) NOT NULL CHECK (jenis IN ('DITUNGGU','DIANTAR')),
                 no_urut     INT         NOT NULL,
                 nomor       VARCHAR(10) NOT NULL,
-                norm        VARCHAR(30) NOT NULL,
+                kd_pasien   VARCHAR(30) NOT NULL,
                 is_iter     BOOLEAN     NOT NULL DEFAULT FALSE,
                 dicetak     BOOLEAN     NOT NULL DEFAULT FALSE,
                 created_at  TIMESTAMP   NOT NULL DEFAULT NOW(),
                 UNIQUE (tanggal, jenis, no_urut)
             )");
-        $this->db->query("CREATE INDEX idx_apt_antrian_cekin_norm ON apt_antrian_cekin (norm)");
+        $this->db->query("CREATE INDEX idx_apt_antrian_cekin_kd_pasien ON apt_antrian_cekin (kd_pasien)");
 
         $this->db->query("
-            CREATE TABLE apt_antrian_counter (
+            CREATE TABLE apt_antrian_cekin_counter (
                 tanggal DATE        NOT NULL,
                 jenis   VARCHAR(10) NOT NULL,
                 terakhir INT        NOT NULL DEFAULT 0,
@@ -34,7 +34,7 @@ class CreateAntrian extends Migration
 
     public function down()
     {
-        $this->forge->dropTable('apt_antrian_counter', true);
+        $this->forge->dropTable('apt_antrian_cekin_counter', true);
         $this->forge->dropTable('apt_antrian_cekin', true);
     }
 }

@@ -9,6 +9,37 @@ class PasienModel extends Model
     protected $table      = 'pasien';
     protected $primaryKey = 'kd_pasien';
 
+    /** Cari identitas pasien berdasarkan nomor rekam medis 7 digit. */
+    public function cariPasien(string $norm): ?array
+    {
+        $digits = preg_replace('/[^0-9]/', '', $norm) ?? '';
+        if (strlen($digits) !== 7) {
+            return null;
+        }
+
+        $formatted = substr($digits, 0, 1) . '-' . substr($digits, 1, 2) . '-'
+            . substr($digits, 3, 2) . '-' . substr($digits, 5, 2);
+
+        $row = $this->db->query(
+            "SELECT p.kd_pasien, p.nama
+             FROM pasien p
+             WHERE p.kd_pasien = ?
+                OR REPLACE(REPLACE(CAST(p.kd_pasien AS TEXT), '-', ''), ' ', '') = ?
+             ORDER BY CASE WHEN p.kd_pasien = ? THEN 0 ELSE 1 END
+             LIMIT 1",
+            [$formatted, $digits, $formatted]
+        )->getRowArray();
+
+        if ($row === null) {
+            return null;
+        }
+
+        $row['kd_pasien'] = (string) $row['kd_pasien'];
+        $row['norm'] = $digits;
+
+        return $row;
+    }
+
     /** Ambil jadwal mendatang untuk unit asal dari jadwal ITER terdekat. */
     public function cariJadwalIterBerikutnya(string $norm): array
     {

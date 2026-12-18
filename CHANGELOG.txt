@@ -963,3 +963,151 @@ Verifikasi:
 - Halaman RM 0-00-00-02 menampilkan dua jadwal; browser mengonfirmasi kartu
   terdekat memakai animasi border dan jadwal berikutnya tetap ditampilkan.
 - Tidak ada antrian yang dibuat atau data yang diubah.
+
+2026-12-18 08:37:16 +07:00 - Menambahkan query pembuatan tabel antrian
+--------------------------------------------------------------------------------
+Tujuan:
+- Menyediakan query PostgreSQL yang mudah digunakan saat konfigurasi akses database
+  berpindah, untuk membuat tabel check-in antrian dan counter.
+
+Perubahan:
+- query_create_table_antrian.txt berisi DDL untuk apt_antrian_cekin,
+  index nomor rekam medis, dan apt_antrian_counter sesuai migration/model.
+- Pernyataan menggunakan IF NOT EXISTS agar tabel atau index yang sudah ada tidak
+  dibuat ulang.
+
+Dampak operasional:
+- Tidak ada query yang dijalankan dan tidak ada database yang diubah.
+
+Verifikasi:
+- DDL dicocokkan dengan app/Database/Migrations/2026-12-14-000001_CreateAntrian.php
+  dan app/Models/AntrianModel.php.
+
+2026-12-18 08:41:49 +07:00 - Menyesuaikan field pasien pada penyimpanan antrian
+--------------------------------------------------------------------------------
+Tujuan:
+- Menyamakan field penyimpanan rekam medis pada tabel apt_antrian_cekin dengan
+  nama kolom kd_pasien yang digunakan database.
+
+Perubahan:
+- app/Controllers/Antrian.php menyimpan nilai norm dari alur request ke kolom
+  database kd_pasien.
+- app/Models/AntrianModel.php mengizinkan field kd_pasien.
+- app/Database/Migrations/2026-12-14-000001_CreateAntrian.php menggunakan
+  kolom kd_pasien pada pembuatan tabel dan index.
+- query_create_table_antrian.txt menggunakan kd_pasien dan index terkait.
+- Nama norm pada input/API tetap dipertahankan.
+
+Dampak operasional:
+- Proses penyimpanan antrian memakai kolom kd_pasien; pemeriksaan dan format
+  nomor rekam medis pada API tidak berubah.
+- Tidak ada query yang dijalankan dan tidak ada database yang diubah.
+
+Verifikasi:
+- Pemeriksaan sintaks PHP dan git diff --check.
+
+2026-12-18 14:05:02 +07:00 - Mengaktifkan kembali validasi nomor rekam medis
+--------------------------------------------------------------------------------
+Tujuan:
+- Memastikan nomor rekam medis yang dimasukkan benar-benar terdaftar sebelum
+  pasien dapat memilih atau membuat nomor antrian.
+
+Perubahan:
+- app/Models/PasienModel.php mencari pasien berdasarkan pasien.kd_pasien dalam
+  format bertanda hubung atau 7 digit dan mengembalikan identitas kanonisnya.
+- app/Controllers/Antrian.php menggunakan lookup pasien pada endpoint pemeriksaan
+  dan mengulanginya sebelum penyimpanan antrian; RM yang tidak ditemukan ditolak.
+- Nama pasien yang ditemukan dikirim ke alur kiosk/cetak, sedangkan penyimpanan
+  antrian menggunakan kd_pasien kanonis.
+- Respons kegagalan simpan tidak lagi mengembalikan data identitas pasien.
+
+Dampak operasional:
+- Kiosk memerlukan koneksi dan tabel pasien yang tersedia; nomor yang tidak
+  ditemukan tidak dapat melanjutkan atau membuat antrian.
+- Pemeriksaan jadwal ITER mendatang tetap dijalankan pada server.
+- Tidak ada query mutasi atau perubahan database yang dijalankan.
+
+Verifikasi:
+- `php -l` berhasil untuk app/Controllers/Antrian.php dan
+  app/Models/PasienModel.php.
+- `php spark routes` berhasil dan route API pasien serta cetak tetap terdaftar.
+- GET API dengan RM yang tidak ditemukan mengembalikan HTTP 404 dan pesan
+  "Nomor rekam medis tidak ditemukan."
+- `git diff --check` berhasil.
+- `composer test`: 3 dari 5 tes lulus; 2 tes database tidak dapat berjalan karena
+  ekstensi PHP sqlite3 tidak tersedia. Tidak ada perubahan database.
+
+2026-12-18 14:15:55 +07:00 - Memisahkan counter kiosk dari tabel counter SIMRS
+--------------------------------------------------------------------------------
+Tujuan:
+- Mengatasi kegagalan counter karena tabel apt_antrian_counter yang ada di
+  database aktif memiliki skema SIMRS berbeda dan tidak memiliki kolom jenis.
+
+Perubahan:
+- app/Models/AntrianModel.php memakai apt_antrian_cekin_counter khusus kiosk.
+- Counter baru menyelaraskan nilai awal dengan MAX(no_urut) hari ini agar nomor
+  yang sudah tersimpan tidak digunakan ulang.
+- app/Database/Migrations/2026-12-14-000001_CreateAntrian.php dan
+  query_create_table_antrian.txt mendefinisikan tabel counter khusus tersebut.
+- CLAUDE.md membedakan counter kiosk dari tabel counter SIMRS.
+
+Dampak operasional:
+- Tabel apt_antrian_counter SIMRS tidak diubah.
+- apt_antrian_cekin_counter perlu dibuat pada database target sebelum API cetak
+  kembali digunakan.
+- Tidak ada query mutasi yang dijalankan. `php spark migrate` tidak dijalankan
+  karena status menunjukkan beberapa migration pending, termasuk
+  DropTestingTable.
+
+Verifikasi:
+- Struktur apt_antrian_counter dan apt_antrian_cekin diperiksa secara read-only.
+- `php -l` untuk AntrianModel.php dan migration berhasil.
+- `git diff --check` berhasil.
+
+2026-12-18 14:35:24 +07:00 - Membuat tabel counter khusus kiosk
+-----------------------------------------------------------------
+Tujuan:
+- Memulihkan alur nomor antrian dengan menyediakan tabel counter yang sesuai
+  skema aplikasi dan tidak berbenturan dengan tabel SIMRS.
+
+Operasi database:
+- CREATE TABLE apt_antrian_cekin_counter pada database
+  medismart_backup_1797124324.
+- Kolom: tanggal DATE NOT NULL, jenis VARCHAR(10) NOT NULL,
+  terakhir INT NOT NULL DEFAULT 0, PRIMARY KEY (tanggal, jenis).
+- Tidak menggunakan WHERE; operasi hanya menambahkan objek baru.
+- Tidak mengubah atau menghapus tabel maupun baris data yang sudah ada.
+- Disetujui melalui formulir konfirmasi terstruktur dengan kode rahasia yang valid.
+
+Dampak operasional:
+- Tabel counter kiosk baru telah dibuat dan awalnya kosong.
+- apt_antrian_cekin tetap menjadi tabel penyimpanan record antrian.
+- apt_antrian_counter SIMRS tidak diubah.
+
+Verifikasi:
+- CREATE TABLE berhasil pada database target yang disetujui.
+- Metadata PostgreSQL mengonfirmasi kolom tanggal, jenis, dan terakhir.
+- Sintaks PHP AntrianModel.php dan migration berhasil diperiksa.
+- Tidak menjalankan php spark migrate atau membuat nomor antrian.
+
+2026-12-18 16:14:36 +07:00 - Menyesuaikan status hasil pencarian medrec
+----------------------------------------------------------------------------
+Tujuan:
+- Menghapus indikasi UI "Cari Pasien Nonaktif" setelah pencarian identitas pasien
+  diaktifkan pada alur medrec.
+
+Perubahan:
+- Mengubah label statis pada dialog pilihan antrian menjadi "Pasien Ditemukan"
+  dan menambahkan identitas elemen untuk pembaruan status JavaScript.
+- Memastikan status hasil pencarian diperbarui setelah respons API pasien berhasil.
+
+Dampak operasional:
+- Dialog pilihan antrian tidak lagi menampilkan tanda bahwa pencarian pasien
+  dinonaktifkan.
+- Alur pencarian medrec, jadwal ITER, penyimpanan antrian, dan pencetakan tidak
+  mengalami perubahan tambahan.
+- Tidak ada perubahan database atau operasi mutasi data.
+
+Verifikasi:
+- Pemeriksaan teks memastikan label lama tidak lagi digunakan.
+- Pemeriksaan sintaks PHP/HTML dan route aplikasi akan dijalankan.

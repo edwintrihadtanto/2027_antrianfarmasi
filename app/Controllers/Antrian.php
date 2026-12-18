@@ -126,7 +126,6 @@ class Antrian extends BaseController
         ]);
     }
 
-    // Pencarian pasien tetap nonaktif; hanya mengecek jadwal ITER yang akan datang.
     public function pasien(string $norm)
     {
         $norm = preg_replace('/[^0-9]/', '', trim($norm)) ?? '';
@@ -134,8 +133,28 @@ class Antrian extends BaseController
             return $this->respond(['pesan' => 'Nomor rekam medis tidak valid.', 'csrf' => csrf_hash()], 400);
         }
 
+        $pasienModel = new PasienModel();
+
         try {
-            $jadwal = (new PasienModel())->cariJadwalIterBerikutnya($norm);
+            $pasien = $pasienModel->cariPasien($norm);
+        } catch (DatabaseException $e) {
+            log_message('error', 'Pencarian pasien gagal: ' . $e->getMessage());
+
+            return $this->respond([
+                'pesan' => 'Data pasien sedang tidak dapat diperiksa. Hubungi petugas.',
+                'csrf' => csrf_hash(),
+            ], 503);
+        }
+
+        if ($pasien === null) {
+            return $this->respond([
+                'pesan' => 'Nomor rekam medis tidak ditemukan.',
+                'csrf' => csrf_hash(),
+            ], 404);
+        }
+
+        try {
+            $jadwal = $pasienModel->cariJadwalIterBerikutnya($norm);
         } catch (DatabaseException $e) {
             log_message('error', 'Pemeriksaan jadwal ITER gagal: ' . $e->getMessage());
 
@@ -156,7 +175,7 @@ class Antrian extends BaseController
 
         return $this->respond([
             'norm' => $norm,
-            'nama' => 'Pasien',
+            'nama' => $pasien['nama'],
             'iter' => false,
             'csrf' => csrf_hash(),
         ]);
@@ -176,8 +195,28 @@ class Antrian extends BaseController
             return $this->respond(['pesan' => 'Nomor rekam medis tidak valid.', 'csrf' => csrf_hash()], 400);
         }
 
+        $pasienModel = new PasienModel();
+
         try {
-            $jadwal = (new PasienModel())->cariJadwalIterBerikutnya($norm);
+            $pasien = $pasienModel->cariPasien($norm);
+        } catch (DatabaseException $e) {
+            log_message('error', 'Pencarian pasien gagal saat membuat antrian: ' . $e->getMessage());
+
+            return $this->respond([
+                'pesan' => 'Data pasien sedang tidak dapat diperiksa. Hubungi petugas.',
+                'csrf' => csrf_hash(),
+            ], 503);
+        }
+
+        if ($pasien === null) {
+            return $this->respond([
+                'pesan' => 'Nomor rekam medis tidak ditemukan.',
+                'csrf' => csrf_hash(),
+            ], 404);
+        }
+
+        try {
+            $jadwal = $pasienModel->cariJadwalIterBerikutnya($norm);
         } catch (DatabaseException $e) {
             log_message('error', 'Pemeriksaan jadwal ITER gagal saat membuat antrian: ' . $e->getMessage());
 
@@ -196,11 +235,7 @@ class Antrian extends BaseController
             ], 409);
         }
 
-        $pasien = [
-            'norm' => $norm,
-            'nama' => 'Pasien',
-            'iter' => false,
-        ];
+        $pasien['iter'] = false;
 
         $model = new AntrianModel();
         $db    = db_connect();
@@ -212,9 +247,9 @@ class Antrian extends BaseController
                 'jenis'   => $jenis,
                 'no_urut' => $no['urut'],
                 'nomor'   => $no['nomor'],
-                'norm'    => $pasien['norm'],
-                'is_iter' => $pasien['iter'] ? 'true' : 'false',
-                'dicetak' => 'false',
+                'kd_pasien' => $pasien['kd_pasien'],
+                'is_iter'   => $pasien['iter'] ? 'true' : 'false',
+                'dicetak'   => 'false',
             ], true);
             $db->transComplete();
         } catch (\Throwable $e) {
